@@ -95,114 +95,62 @@ db.auth.getSession().then(({ data }) => { if (data.session) show(); });
 </body>
 </html>
 
-<script>
-const box = add($("site"), "section", "");
-add(box, "h2", "ركن الخصام");
-const chat = add(box, "div", "");
-const input = add(box, "input", "");
-input.placeholder = "اكتبي اللي في قلبك";
-const send = add(box, "button", "ابعتي");
-let shown = "";
-
-async function loadChat() {
-  const { data: s } = await db.auth.getSession();
-  if (!s.session) return;
-  const { data, error } = await db.from("fights").select("*").order("created_at");
-  if (error || JSON.stringify(data) === shown) return;
-  shown = JSON.stringify(data);
-  chat.textContent = "";
-  for (const m of data) {
-    const card = add(chat, "div", m.message);
-    card.className = "card";
-    add(card, "br", "");
-    const who = m.sender === s.session.user.email ? "أنا" : "حبيبتي";
-    add(card, "small", who + " | " + new Date(m.created_at).toLocaleString("ar-EG"));
-  }
-}
-
-send.onclick = async () => {
-  const message = input.value.trim();
-  if (!message) return;
-  const { error } = await db.from("fights").insert({ message });
-  if (error) return alert("الرسالة ما اتبعتتش، جربي تاني");
-  input.value = "";
-  loadChat();
-};
-
-loadChat();
-setInterval(loadChat, 5000);
-</script>
-
-<style>
-#site section>div{height:60vh;overflow-y:auto;display:flex;flex-direction:column;gap:.5rem;padding:.75rem;border:1px solid #242047;border-radius:1rem}
-#site section>div .card{max-width:75%;margin:0;align-self:flex-end;flex-shrink:0;border-radius:1rem}
-#site .card.me{align-self:flex-start;background:#ff7aa5;color:#17142f}
-#site .card.me small{color:#17142f}
-#site section input{width:65%}
-</style>
-<script>
-new MutationObserver(() => {
-  for (const c of chat.children) {
-    c.classList.toggle("me", c.querySelector("small").textContent.startsWith("أنا"));
-  }
-  chat.scrollTop = chat.scrollHeight;
-}).observe(chat, { childList: true });
-
-input.onkeydown = e => { if (e.key === "Enter") send.click(); };
-</script>
-
 <style>
 #room{display:none}
-body.chatting #room{display:grid;position:fixed;inset:0;background:#17142f;grid-template-columns:1fr auto;grid-template-rows:auto auto 1fr auto;gap:.5rem;padding:1rem;max-width:34rem;margin:auto}
-#room h2,#room #msgs,#room .back{grid-column:1/-1}
-#room h2{margin:0;text-align:center}
-#room .back{justify-self:start}
-#site #room input{width:auto;min-width:0}
-#room #msgs{height:auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:.5rem}
-#site #msgs .card{max-width:75%;margin:0;flex-shrink:0;align-self:flex-end;border-radius:1rem}
-#site #msgs .card.me{align-self:flex-start;background:#ff7aa5;color:#17142f}
-#site #msgs .card.me small{color:#17142f}
-</style>
-<script>
-const room = $("site").querySelector("section");
-room.id = "room";
-chat.id = "msgs";
-
-const openBtn = add($("site"), "button", "ركن الخصام 💔");
-openBtn.onclick = () => {
-  document.body.classList.add("chatting");
-  chat.scrollTop = chat.scrollHeight;
-};
-
-const back = add(room, "button", "رجوع");
-back.className = "back";
-room.prepend(back);
-back.onclick = () => document.body.classList.remove("chatting");
-
-new MutationObserver(() => {
-  for (const c of chat.children) {
-    const s = c.querySelector("small");
-    if (s) c.classList.toggle("me", s.textContent.startsWith("أنا"));
-  }
-  chat.scrollTop = chat.scrollHeight;
-}).observe(chat, { childList: true });
-
-input.onkeydown = e => { if (e.key === "Enter") send.click(); };
-shown = "";
-loadChat();
-</script>
-
-<style>
-#msgs img{max-width:100%;border-radius:.6rem;display:block}
-#msgs audio{width:220px;max-width:100%;display:block}
+body.chatting{overflow:hidden}
+body.chatting #room{display:flex;flex-direction:column;position:fixed;inset:0;max-width:34rem;margin:auto;background:#0b141a;color:#e9edef}
+#bar{display:flex;align-items:center;gap:.5rem;background:#202c33;padding:.5rem}
+#msgs{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:.25rem;padding:.75rem}
+.bubble{align-self:flex-end;max-width:80%;background:#202c33;border-radius:.6rem;padding:.3rem .6rem;text-align:right;white-space:pre-wrap;overflow-wrap:anywhere;cursor:pointer}
+.bubble.me{align-self:flex-start;background:#005c4b}
+.bubble small{display:block;color:#aebac1;font-size:.7rem;text-align:left}
+.bubble img{display:block;max-width:100%;border-radius:.4rem}
+.bubble audio{display:block;width:220px;max-width:100%}
+.date{align-self:center;background:#182229;border-radius:.4rem;padding:0 .6rem;font-size:.8rem}
+#compose{display:flex;align-items:center;gap:.25rem;padding:.5rem}
+#room #compose input[type=text]{flex:1;min-width:0;width:auto;margin:0;background:#2a3942;border:0;border-radius:2rem}
+#room button{background:#00a884;color:#0b141a;border-radius:2rem;margin:0;padding:.4rem .7rem}
+#sheet{position:absolute;inset:auto 0 0 0;background:#202c33;padding:1rem;display:flex;flex-direction:column;gap:.5rem}
+#sheet[hidden]{display:none}
 </style>
 <script>
 {
-const list = document.createElement("div");
-list.id = "msgs";
-chat.replaceWith(list);
-const seen = new Set();
+const make = (parent, tag, text = "", cls = "") => {
+  const e = add(parent, tag, text);
+  if (cls) e.className = cls;
+  return e;
+};
+const openBtn = make($("site"), "button", "ركن الخصام 💔");
+const room = make($("site"), "section");
+room.id = "room";
+const bar = make(room, "div"); bar.id = "bar";
+const back = make(bar, "button", "رجوع");
+make(bar, "strong", "ركن الخصام 💔");
+const list = make(room, "div"); list.id = "msgs";
+const compose = make(room, "div"); compose.id = "compose";
+const input = make(compose, "input"); input.type = "text"; input.placeholder = "اكتبي رسالة";
+const send = make(compose, "button", "ابعتي");
+const picker = make(compose, "input"); picker.type = "file"; picker.accept = "image/*"; picker.hidden = true;
+const photo = make(compose, "button", "📷");
+const mic = make(compose, "button", "🎤");
+const sheet = make(room, "div"); sheet.id = "sheet"; sheet.hidden = true;
+
+const shown = new Map();
 let busy = false;
+const toEnd = () => list.scrollTop = list.scrollHeight;
+
+function dates() {
+  list.querySelectorAll(".date").forEach(d => d.remove());
+  let last = "";
+  for (const b of [...list.children]) {
+    if (b.dataset.day !== last) {
+      last = b.dataset.day;
+      const d = document.createElement("div");
+      d.className = "date"; d.textContent = last;
+      b.before(d);
+    }
+  }
+}
 
 async function render() {
   if (busy) return;
@@ -210,47 +158,95 @@ async function render() {
   try {
     const { data: s } = await db.auth.getSession();
     if (!s.session) return;
-    const { data } = await db.from("fights").select("*").order("created_at");
-    for (const m of data || []) {
-      if (seen.has(m.id)) continue;
-      const card = add(list, "div", m.message);
-      card.className = m.sender === s.session.user.email ? "card me" : "card";
+    const me = s.session.user.email;
+    const { data, error } = await db.from("fights").select("*").order("created_at");
+    if (error) return;
+    const visible = data.filter(m => !(m.hidden_for || []).includes(me));
+    const ids = new Set(visible.map(m => m.id));
+    const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+    let changed = false, added = false;
+    for (const [id, el] of shown) {
+      if (!ids.has(id)) { el.remove(); shown.delete(id); changed = true; }
+    }
+    for (const m of visible) {
+      if (shown.has(m.id)) continue;
+      let url;
       if (m.file_path) {
         const { data: f } = await db.storage.from("chat").createSignedUrl(m.file_path, 86400);
-        if (!f) { card.remove(); continue; }
-        const el = add(card, m.file_type === "image" ? "img" : "audio", "");
-        el.controls = true;
-        el.onload = () => list.scrollTop = list.scrollHeight;
-        el.src = f.signedUrl;
+        if (!f) continue;
+        url = f.signedUrl;
       }
-      add(card, "small", new Date(m.created_at).toLocaleString("ar-EG"));
-      seen.add(m.id);
-      list.scrollTop = list.scrollHeight;
+      const mine = m.sender === me;
+      const b = make(list, "div", m.message || "", mine ? "bubble me" : "bubble");
+      if (url) {
+        const el = make(b, m.file_type === "image" ? "img" : "audio");
+        el.controls = true;
+        if (atEnd) el.onload = el.onloadedmetadata = toEnd;
+        el.src = url;
+      }
+      const when = new Date(m.created_at);
+      b.dataset.day = when.toLocaleDateString("ar-EG");
+      make(b, "small", when.toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" }));
+      b.onclick = e => { if (e.target.tagName !== "AUDIO") menu(m, me); };
+      shown.set(m.id, b);
+      changed = added = true;
     }
+    if (changed) dates();
+    if (added && atEnd) toEnd();
   } finally { busy = false; }
 }
+
+function menu(m, me) {
+  sheet.replaceChildren();
+  sheet.hidden = false;
+  make(sheet, "button", "امسح من عندي بس").onclick = async () => {
+    sheet.hidden = true;
+    const hidden_for = [...(m.hidden_for || []), me];
+    const { data, error } = await db.from("fights").update({ hidden_for }).eq("id", m.id).select();
+    if (error || !data.length) return alert("ما اتمسحتش، جرب تاني");
+    m.hidden_for = hidden_for;
+    render();
+  };
+  if (m.sender === me) make(sheet, "button", "امسح من عندنا إحنا الاتنين").onclick = async () => {
+    sheet.hidden = true;
+    const { data, error } = await db.from("fights").delete().eq("id", m.id).select();
+    if (error || !data.length) return alert("ما اتمسحتش، جرب تاني");
+    if (m.file_path) await db.storage.from("chat").remove([m.file_path]);
+    render();
+  };
+  make(sheet, "button", "إلغاء").onclick = () => sheet.hidden = true;
+}
+
+async function post(row) {
+  const { error } = await db.from("fights").insert(row);
+  if (error) { alert("ما اتبعتتش: " + error.message); return false; }
+  await render();
+  toEnd();
+  return true;
+}
+
+send.onclick = async () => {
+  const message = input.value.trim();
+  if (!message || send.disabled) return;
+  send.disabled = true;
+  if (await post({ message })) input.value = "";
+  send.disabled = false;
+};
+input.onkeydown = e => { if (e.key === "Enter") send.click(); };
 
 async function sendFile(file, type) {
   const path = Date.now() + "." + file.type.split("/")[1].split(";")[0];
   const up = await db.storage.from("chat").upload(path, file, { contentType: file.type });
   if (up.error) return alert("الملف ما اترفعش: " + up.error.message);
-  const { error } = await db.from("fights").insert({ message: "", file_path: path, file_type: type });
-  if (error) return alert("ما اتبعتش: " + error.message);
-  render();
+  await post({ message: "", file_path: path, file_type: type });
 }
 
-const picker = add(room, "input", "");
-picker.type = "file";
-picker.accept = "image/*";
-picker.hidden = true;
-const photo = add(room, "button", "📷 صورة");
 photo.onclick = () => picker.click();
 picker.onchange = () => {
   if (picker.files[0]) sendFile(picker.files[0], "image");
   picker.value = "";
 };
 
-const mic = add(room, "button", "🎤 فويس");
 let rec;
 mic.onclick = async () => {
   if (rec && rec.state === "recording") return rec.stop();
@@ -261,82 +257,29 @@ mic.onclick = async () => {
     rec.ondataavailable = e => parts.push(e.data);
     rec.onstop = () => {
       stream.getTracks().forEach(t => t.stop());
-      mic.textContent = "🎤 فويس";
+      mic.textContent = "🎤";
       sendFile(new Blob(parts, { type: rec.mimeType }), "audio");
     };
     rec.start();
-    mic.textContent = "⏹️ وقفي وابعتي";
+    mic.textContent = "⏹️";
   } catch (e) {
     alert("اسمحي للموقع يستخدم المايك");
   }
 };
 
-openBtn.addEventListener("click", () => list.scrollTop = list.scrollHeight);
+openBtn.onclick = async () => {
+  document.body.classList.add("chatting");
+  await render();
+  toEnd();
+};
+back.onclick = () => { document.body.classList.remove("chatting"); sheet.hidden = true; };
+
 render();
 setInterval(render, 3000);
 }
 </script>
 
 <style>
-#list{display:none}
-#mems img{max-width:100%;border-radius:.6rem;display:block}
-#new summary{cursor:pointer;color:#ff7aa5;margin-bottom:1rem}
-#new input,#new textarea{display:block;box-sizing:border-box;width:100%;margin:.5rem 0;font:inherit;color:#f1eefe;background:#242047;border:1px solid #aca6d1;border-radius:.5rem;padding:.4rem .8rem}
-</style>
-<script>
-{
-const mems = document.createElement("div");
-mems.id = "mems";
-const form = document.createElement("details");
-form.id = "new";
-$("list").before(form, mems);
-
-add(form, "summary", "✨ ضيفي ذكرى");
-const day = add(form, "input", "");
-day.type = "date";
-const title = add(form, "input", "");
-title.placeholder = "العنوان";
-const story = add(form, "textarea", "");
-story.placeholder = "احكي اللي حصل";
-const photo = add(form, "input", "");
-photo.type = "file";
-photo.accept = "image/*";
-const save = add(form, "button", "احفظي");
-
-let last = "";
-async function render() {
-  const { data, error } = await db.from("memories").select("*").order("day");
-  if (error || JSON.stringify(data) === last) return;
-  const all = document.createDocumentFragment();
-  for (const m of data) {
-    const card = add(all, "div", "");
-    card.className = "card";
-    add(card, "h3", m.title);
-    if (m.photo_path) {
-      const { data: f } = await db.storage.from("chat").createSignedUrl(m.photo_path, 86400);
-      if (f) add(card, "img", "").src = f.signedUrl;
-    }
-    add(card, "div", m.story || "");
-    add(card, "small", m.day);
-  }
-  last = JSON.stringify(data);
-  mems.replaceChildren(all);
-}
-
-save.onclick = async () => {
-  if (!day.value || !title.value.trim()) return alert("اكتبي التاريخ والعنوان");
-  save.disabled = true;
-  let path = null;
-  const file = photo.files[0];
-  if (file) {
-    path = "mem-" + Date.now() + "." + file.type.split("/")[1];
-    const up = await db.storage.from("chat").upload(path, file);
-    if (up.error) { save.disabled = false; return alert("الصورة ما اترفعتش"); }
-  }
-  const { error } = await db.from("memories").insert({
-    day: day.value, title: title.value.trim(), story: story.value, photo_path:
-
-      <style>
 #list{display:none}
 #mems img{max-width:100%;border-radius:.6rem;display:block}
 #new summary{cursor:pointer;color:#ff7aa5;margin-bottom:1rem}
