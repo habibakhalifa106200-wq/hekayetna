@@ -150,3 +150,44 @@ new MutationObserver(() => {
 
 input.onkeydown = e => { if (e.key === "Enter") send.click(); };
 </script>
+
+<style>
+#room{display:none}
+body.chatting #room{display:grid;position:fixed;inset:0;background:#17142f;grid-template-columns:1fr auto;grid-template-rows:auto auto 1fr auto;gap:.5rem;padding:1rem;max-width:34rem;margin:auto}
+#room h2,#room #msgs,#room .back{grid-column:1/-1}
+#room h2{margin:0;text-align:center}
+#room .back{justify-self:start}
+#site #room input{width:auto;min-width:0}
+#room #msgs{height:auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:.5rem}
+#site #msgs .card{max-width:75%;margin:0;flex-shrink:0;align-self:flex-end;border-radius:1rem}
+#site #msgs .card.me{align-self:flex-start;background:#ff7aa5;color:#17142f}
+#site #msgs .card.me small{color:#17142f}
+</style>
+<script>
+const room = $("site").querySelector("section");
+room.id = "room";
+chat.id = "msgs";
+
+const openBtn = add($("site"), "button", "ركن الخصام 💔");
+openBtn.onclick = () => {
+  document.body.classList.add("chatting");
+  chat.scrollTop = chat.scrollHeight;
+};
+
+const back = add(room, "button", "رجوع");
+back.className = "back";
+room.prepend(back);
+back.onclick = () => document.body.classList.remove("chatting");
+
+new MutationObserver(() => {
+  for (const c of chat.children) {
+    const s = c.querySelector("small");
+    if (s) c.classList.toggle("me", s.textContent.startsWith("أنا"));
+  }
+  chat.scrollTop = chat.scrollHeight;
+}).observe(chat, { childList: true });
+
+input.onkeydown = e => { if (e.key === "Enter") send.click(); };
+shown = "";
+loadChat();
+</script>
