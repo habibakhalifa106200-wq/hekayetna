@@ -335,3 +335,74 @@ save.onclick = async () => {
   }
   const { error } = await db.from("memories").insert({
     day: day.value, title: title.value.trim(), story: story.value, photo_path:
+
+      <style>
+#list{display:none}
+#mems img{max-width:100%;border-radius:.6rem;display:block}
+#new summary{cursor:pointer;color:#ff7aa5;margin-bottom:1rem}
+#new input,#new textarea{display:block;box-sizing:border-box;width:100%;margin:.5rem 0;font:inherit;color:#f1eefe;background:#242047;border:1px solid #aca6d1;border-radius:.5rem;padding:.4rem .8rem}
+</style>
+<script>
+{
+const mems = document.createElement("div");
+mems.id = "mems";
+const form = document.createElement("details");
+form.id = "new";
+$("list").before(form, mems);
+
+add(form, "summary", "✨ ضيفي ذكرى");
+const day = add(form, "input", "");
+day.type = "date";
+const title = add(form, "input", "");
+title.placeholder = "العنوان";
+const story = add(form, "textarea", "");
+story.placeholder = "احكي اللي حصل";
+const photo = add(form, "input", "");
+photo.type = "file";
+photo.accept = "image/*";
+const save = add(form, "button", "احفظي");
+
+let last = "";
+async function render() {
+  const { data, error } = await db.from("memories").select("*").order("day");
+  if (error || JSON.stringify(data) === last) return;
+  const all = document.createDocumentFragment();
+  for (const m of data) {
+    const card = add(all, "div", "");
+    card.className = "card";
+    add(card, "h3", m.title);
+    if (m.photo_path) {
+      const { data: f } = await db.storage.from("chat").createSignedUrl(m.photo_path, 86400);
+      if (f) add(card, "img", "").src = f.signedUrl;
+    }
+    add(card, "div", m.story || "");
+    add(card, "small", m.day);
+  }
+  last = JSON.stringify(data);
+  mems.replaceChildren(all);
+}
+
+save.onclick = async () => {
+  if (!day.value || !title.value.trim()) return alert("اكتبي التاريخ والعنوان");
+  save.disabled = true;
+  let path = null;
+  const file = photo.files[0];
+  if (file) {
+    path = "mem-" + Date.now() + "." + file.type.split("/")[1];
+    const up = await db.storage.from("chat").upload(path, file);
+    if (up.error) { save.disabled = false; return alert("الصورة ما اترفعتش"); }
+  }
+  const { error } = await db.from("memories").insert({
+    day: day.value, title: title.value.trim(), story: story.value, photo_path: path
+  });
+  save.disabled = false;
+  if (error) return alert("ما اتحفظتش: " + error.message);
+  day.value = title.value = story.value = photo.value = "";
+  form.open = false;
+  render();
+};
+
+render();
+setInterval(render, 5000);
+}
+</script>
