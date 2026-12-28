@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<body style="font-family:sans-serif; max-width:500px; margin:auto; text-align:center">
+<h1>حكايتنا</h1>
+
+<div id="login">
+  <input id="email" type="email" placeholder="الإيميل">
+  <input id="pass" type="password" placeholder="الباسورد">
+  <button id="btn">ادخلي</button>
+  <p id="msg"></p>
+</div>
+
+<div id="site" hidden>
+  <h2 id="count"></h2>
+  <div id="list"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const db = supabase.createClient(
+  "https://rxpdwkfaqbdxfkhnpepw.supabase.co",
+  "sb_publishable_BKn4YnEPWbF8zQwnR1uBfQ_BmJZMknG"
+);
+const $ = id => document.getElementById(id);
+
+async function show() {
+  const { data, error } = await db.from("memories").select("*").order("day");
+  if (error) { $("msg").textContent = error.message; return; }
+  $("login").hidden = true;
+  $("site").hidden = false;
+
+  if (data.length) {
+    const start = new Date(data[0].day + "T00:00:00");
+    const tick = () => {
+      const s = Math.floor((Date.now() - start) / 1000);
+      $("count").textContent = Math.floor(s / 86400) + " يوم و " +
+        Math.floor(s / 3600) % 24 + " ساعة و " +
+        Math.floor(s / 60) % 60 + " دقيقة و " + s % 60 + " ثانية";
+    };
+    tick();
+    setInterval(tick, 1000);
+  }
+
+  for (const m of data) {
+    const p = document.createElement("p");
+    p.textContent = m.day + " | " + m.title + " | " + (m.story || "");
+    $("list").append(p);
+  }
+}
+
+$("btn").onclick = async () => {
+  const { error } = await db.auth.signInWithPassword({
+    email: $("email").value, password: $("pass").value
+  });
+  if (error) $("msg").textContent = "الإيميل أو الباسورد غلط";
+  else show();
+};
+
+db.auth.getSession().then(({ data }) => { if (data.session) show(); });
+</script>
+</body>
+</html>
