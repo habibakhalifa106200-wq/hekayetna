@@ -393,3 +393,167 @@ song.onpause = () => player.textContent = "▶️ الأغنية";
 document.addEventListener("play", () => song.pause(), true);
 }
 </script>
+
+<style>
+#site details.x{background:#242047;border-radius:.8rem;padding:.6rem 1rem;margin:.8rem 0;text-align:right}
+.x summary{cursor:pointer;color:#ff7aa5}
+.x input,.x textarea{display:block;box-sizing:border-box;width:100%;margin:.4rem 0;font:inherit;color:#f1eefe;background:#17142f;border:1px solid #aca6d1;border-radius:.5rem;padding:.4rem .8rem}
+.x .item{border-top:1px solid #aca6d155;padding:.5rem 0;white-space:pre-line}
+.x .del{background:none;color:#aca6d1;font-size:.8rem}
+#today img{max-width:100%;border-radius:.6rem}
+#pop{position:fixed;inset:0;z-index:18;background:#17142fee;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem;font-size:1.5rem;text-align:center;white-space:pre-line}
+#pop[hidden]{display:none}
+</style>
+<script>
+{
+const top_ = document.createElement("div");
+$("clock").after(top_);
+const miss = add(top_, "button", "وحشتني ❤️");
+const today = add(top_, "div", "");
+today.id = "today";
+today.className = "card";
+today.hidden = true;
+const pop = add(document.body, "div", "");
+pop.id = "pop";
+pop.hidden = true;
+const queue = [];
+function next() {
+  pop.replaceChildren();
+  const text = queue.shift();
+  pop.hidden = !text;
+  if (!text) return;
+  add(pop, "p", text);
+  add(pop, "button", "❤️").onclick = next;
+}
+const show_ = t => { queue.push(t); if (pop.hidden) next(); };
+
+const box = (title) => {
+  const d = add($("site"), "details", "");
+  d.className = "x";
+  add(d, "summary", title);
+  return d;
+};
+let me, rows = [];
+
+const sections = {
+  letter: { box: box("💌 جوابات مقفولة"), fields: [["title", "افتحيه لما..."], ["body", "الجواب", "textarea"]] },
+  occasion: { box: box("⏳ المناسبة الجاية"), fields: [["title", "اسم المناسبة"], ["day", "", "date"], ["body", "رسالة المفاجأة", "textarea"]] },
+  reason: { box: box("🫙 برطمان الأسباب"), fields: [["title", "بحبك عشان..."]] },
+  place: { box: box("📍 أماكننا"), fields: [["title", "اسم المكان"]] }
+};
+
+const jar = add(sections.reason.box, "button", "طلّعي سبب");
+const reason = add(sections.reason.box, "p", "");
+jar.onclick = () => {
+  const all = rows.filter(r => r.kind === "reason");
+  reason.textContent = all.length ? all[Math.floor(Math.random() * all.length)].title : "البرطمان لسه فاضي";
+};
+
+for (const [kind, s] of Object.entries(sections)) {
+  s.list = add(s.box, "div", "");
+  const inputs = s.fields.map(([name, hint, type]) => {
+    const i = add(s.box, type === "textarea" ? "textarea" : "input", "");
+    if (type === "date") i.type = "date";
+    i.placeholder = hint;
+    return [name, i];
+  });
+  const save = add(s.box, "button", "ضيف");
+  save.onclick = async () => {
+    const row = { kind };
+    for (const [name, i] of inputs) row[name] = i.value.trim() || null;
+    if (!row.title || (kind === "occasion" && !row.day)) return alert("املى الخانات الأول");
+    save.disabled = true;
+    const { error } = await db.from("extras").insert(row);
+    save.disabled = false;
+    if (error) return alert("ما اتحفظش: " + error.message);
+    inputs.forEach(([, i]) => i.value = "");
+    load();
+  };
+}
+
+function daysLeft(day) {
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  const [, m, d] = day.split("-").map(Number);
+  let t = new Date(now.getFullYear(), m - 1, d);
+  if (t < now) t = new Date(now.getFullYear() + 1, m - 1, d);
+  return Math.round((t - now) / 86400000);
+}
+
+let drawn = "";
+async function load() {
+  const { data, error } = await db.from("extras").select("*").order("created_at");
+  if (error) return;
+  rows = data;
+  const key = JSON.stringify(data.filter(r => r.kind !== "miss"));
+  if (key === drawn) return;
+  drawn = key;
+  for (const [kind, s] of Object.entries(sections)) {
+    s.list.replaceChildren();
+    for (const r of rows.filter(r => r.kind === kind)) {
+      const item = add(s.list, "div", "");
+      item.className = "item";
+      if (kind === "letter") {
+        const d = add(item, "details", "");
+        add(d, "summary", "✉️ " + r.title);
+        add(d, "p", r.body || "");
+      } else if (kind === "occasion") {
+        const left = daysLeft(r.day);
+        add(item, "div", r.title + (left ? "\nفاضل " + left + " يوم" : "\nالنهارده 🎉"));
+      } else if (kind === "place") {
+        const b = add(item, "button", (r.done ? "✅ " : "⬜ ") + r.title);
+        b.onclick = async () => { await db.from("extras").update({ done: !r.done }).eq("id", r.id); load(); };
+      } else add(item, "div", r.title);
+      const del = add(item, "button", "مسح");
+      del.className = "del";
+      del.onclick = async () => {
+        if (del.textContent === "مسح") return del.textContent = "دوس تاني للتأكيد";
+        await db.from("extras").delete().eq("id", r.id);
+        load();
+      };
+    }
+  }
+}
+
+miss.onclick = async () => {
+  miss.disabled = true;
+  const { error } = await db.from("extras").insert({ kind: "miss" });
+  miss.textContent = error ? "ما اتبعتش" : "وصلت ❤️";
+  setTimeout(() => { miss.disabled = false; miss.textContent = "وحشتني ❤️"; }, 3000);
+};
+
+async function hearts() {
+  const mine = rows.filter(r => r.kind === "miss" && !r.done && r.sender !== me);
+  if (!mine.length) return;
+  const { error } = await db.from("extras").update({ done: true }).in("id", mine.map(r => r.id));
+  if (error) return;
+  mine.forEach(r => r.done = true);
+  show_("وحشتك أوي ❤️");
+}
+
+let started = false;
+async function start() {
+  if (started || $("site").hidden) return;
+  started = true;
+  const { data: s } = await db.auth.getSession();
+  me = s.session.user.email;
+  await load();
+  hearts();
+  rows.filter(r => r.kind === "occasion" && !daysLeft(r.day))
+    .forEach(r => show_("🎉 " + r.title + "\n" + (r.body || "")));
+  setInterval(async () => { await load(); hearts(); }, 10000);
+
+  const { data: m } = await db.from("memories").select("*");
+  if (!m || !m.length) return;
+  const x = m[Math.floor(Math.random() * m.length)];
+  today.hidden = false;
+  add(today, "strong", "ذكرى النهارده: " + x.title);
+  if (x.photo_path) {
+    const { data: f } = await db.storage.from("chat").createSignedUrl(x.photo_path, 86400);
+    if (f) add(today, "img", "").src = f.signedUrl;
+  }
+  add(today, "div", x.story || "");
+}
+new MutationObserver(start).observe($("site"), { attributes: true, attributeFilter: ["hidden"] });
+start();
+}
+</script>
