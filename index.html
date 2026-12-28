@@ -132,3 +132,21 @@ send.onclick = async () => {
 loadChat();
 setInterval(loadChat, 5000);
 </script>
+
+<style>
+#site section>div{height:60vh;overflow-y:auto;display:flex;flex-direction:column;gap:.5rem;padding:.75rem;border:1px solid #242047;border-radius:1rem}
+#site section>div .card{max-width:75%;margin:0;align-self:flex-end;flex-shrink:0;border-radius:1rem}
+#site .card.me{align-self:flex-start;background:#ff7aa5;color:#17142f}
+#site .card.me small{color:#17142f}
+#site section input{width:65%}
+</style>
+<script>
+new MutationObserver(() => {
+  for (const c of chat.children) {
+    c.classList.toggle("me", c.querySelector("small").textContent.startsWith("أنا"));
+  }
+  chat.scrollTop = chat.scrollHeight;
+}).observe(chat, { childList: true });
+
+input.onkeydown = e => { if (e.key === "Enter") send.click(); };
+</script>
