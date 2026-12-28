@@ -352,3 +352,44 @@ render();
 setInterval(render, 5000);
 }
 </script>
+
+<style>
+#gate{position:fixed;inset:0;z-index:20;background:#17142f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem}
+#gate button{font:700 3rem "Aref Ruqaa",serif;background:none;color:#ff7aa5;border:2px solid #ff7aa5;border-radius:2rem;padding:1rem 2.5rem}
+#gate[hidden],#player[hidden]{display:none}
+#player{position:fixed;top:.6rem;left:50%;transform:translateX(-50%);z-index:15}
+</style>
+<script>
+{
+const gate = add(document.body, "div", "");
+gate.id = "gate";
+gate.hidden = true;
+const go = add(gate, "button", "حكايتنا");
+add(gate, "p", "دوسي على حكايتنا ❤️");
+const player = add(document.body, "button", "⏸️ الأغنية");
+player.id = "player";
+player.hidden = true;
+const song = new Audio();
+song.loop = true;
+
+async function open_() {
+  if ($("site").hidden) return;
+  gate.hidden = false;
+  const { data } = await db.storage.from("chat").createSignedUrl("song.mp4", 86400);
+  if (data) song.src = data.signedUrl;
+}
+new MutationObserver(open_).observe($("site"), { attributes: true, attributeFilter: ["hidden"] });
+open_();
+
+go.onclick = () => {
+  gate.hidden = true;
+  if (!song.src) return;
+  player.hidden = false;
+  song.play().catch(() => player.textContent = "▶️ الأغنية");
+};
+player.onclick = () => song.paused ? song.play() : song.pause();
+song.onplay = () => player.textContent = "⏸️ الأغنية";
+song.onpause = () => player.textContent = "▶️ الأغنية";
+document.addEventListener("play", () => song.pause(), true);
+}
+</script>
