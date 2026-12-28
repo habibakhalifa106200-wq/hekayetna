@@ -191,3 +191,88 @@ input.onkeydown = e => { if (e.key === "Enter") send.click(); };
 shown = "";
 loadChat();
 </script>
+
+<style>
+#msgs img{max-width:100%;border-radius:.6rem;display:block}
+#msgs audio{width:220px;max-width:100%;display:block}
+</style>
+<script>
+{
+const list = document.createElement("div");
+list.id = "msgs";
+chat.replaceWith(list);
+const seen = new Set();
+let busy = false;
+
+async function render() {
+  if (busy) return;
+  busy = true;
+  try {
+    const { data: s } = await db.auth.getSession();
+    if (!s.session) return;
+    const { data } = await db.from("fights").select("*").order("created_at");
+    for (const m of data || []) {
+      if (seen.has(m.id)) continue;
+      const card = add(list, "div", m.message);
+      card.className = m.sender === s.session.user.email ? "card me" : "card";
+      if (m.file_path) {
+        const { data: f } = await db.storage.from("chat").createSignedUrl(m.file_path, 86400);
+        if (!f) { card.remove(); continue; }
+        const el = add(card, m.file_type === "image" ? "img" : "audio", "");
+        el.controls = true;
+        el.onload = () => list.scrollTop = list.scrollHeight;
+        el.src = f.signedUrl;
+      }
+      add(card, "small", new Date(m.created_at).toLocaleString("ar-EG"));
+      seen.add(m.id);
+      list.scrollTop = list.scrollHeight;
+    }
+  } finally { busy = false; }
+}
+
+async function sendFile(file, type) {
+  const path = Date.now() + "." + file.type.split("/")[1].split(";")[0];
+  const up = await db.storage.from("chat").upload(path, file, { contentType: file.type });
+  if (up.error) return alert("الملف ما اترفعش: " + up.error.message);
+  const { error } = await db.from("fights").insert({ message: "", file_path: path, file_type: type });
+  if (error) return alert("ما اتبعتش: " + error.message);
+  render();
+}
+
+const picker = add(room, "input", "");
+picker.type = "file";
+picker.accept = "image/*";
+picker.hidden = true;
+const photo = add(room, "button", "📷 صورة");
+photo.onclick = () => picker.click();
+picker.onchange = () => {
+  if (picker.files[0]) sendFile(picker.files[0], "image");
+  picker.value = "";
+};
+
+const mic = add(room, "button", "🎤 فويس");
+let rec;
+mic.onclick = async () => {
+  if (rec && rec.state === "recording") return rec.stop();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const parts = [];
+    rec = new MediaRecorder(stream);
+    rec.ondataavailable = e => parts.push(e.data);
+    rec.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      mic.textContent = "🎤 فويس";
+      sendFile(new Blob(parts, { type: rec.mimeType }), "audio");
+    };
+    rec.start();
+    mic.textContent = "⏹️ وقفي وابعتي";
+  } catch (e) {
+    alert("اسمحي للموقع يستخدم المايك");
+  }
+};
+
+openBtn.addEventListener("click", () => list.scrollTop = list.scrollHeight);
+render();
+setInterval(render, 3000);
+}
+</script>
