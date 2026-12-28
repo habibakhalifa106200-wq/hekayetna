@@ -94,3 +94,41 @@ db.auth.getSession().then(({ data }) => { if (data.session) show(); });
 </script>
 </body>
 </html>
+
+<script>
+const box = add($("site"), "section", "");
+add(box, "h2", "ركن الخصام");
+const chat = add(box, "div", "");
+const input = add(box, "input", "");
+input.placeholder = "اكتبي اللي في قلبك";
+const send = add(box, "button", "ابعتي");
+let shown = "";
+
+async function loadChat() {
+  const { data: s } = await db.auth.getSession();
+  if (!s.session) return;
+  const { data, error } = await db.from("fights").select("*").order("created_at");
+  if (error || JSON.stringify(data) === shown) return;
+  shown = JSON.stringify(data);
+  chat.textContent = "";
+  for (const m of data) {
+    const card = add(chat, "div", m.message);
+    card.className = "card";
+    add(card, "br", "");
+    const who = m.sender === s.session.user.email ? "أنا" : "حبيبتي";
+    add(card, "small", who + " | " + new Date(m.created_at).toLocaleString("ar-EG"));
+  }
+}
+
+send.onclick = async () => {
+  const message = input.value.trim();
+  if (!message) return;
+  const { error } = await db.from("fights").insert({ message });
+  if (error) return alert("الرسالة ما اتبعتتش، جربي تاني");
+  input.value = "";
+  loadChat();
+};
+
+loadChat();
+setInterval(loadChat, 5000);
+</script>
